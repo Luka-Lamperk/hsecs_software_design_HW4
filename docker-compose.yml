@@ -1,0 +1,65 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - broker:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    restart: unless-stopped
+
+  orders:
+    build:
+      context: .
+      args: { SERVICE: Orders }
+    environment:
+      REDIS: redis:6379
+      DB_PATH: /data/orders.db
+    volumes:
+      - orders-data:/data
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  payments:
+    build:
+      context: .
+      args: { SERVICE: Payments }
+    environment:
+      REDIS: redis:6379
+      DB_PATH: /data/payments.db
+    volumes:
+      - payments-data:/data
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      args: { SERVICE: Gateway }
+    environment:
+      ORDERS_URL: http://orders:8080
+      PAYMENTS_URL: http://payments:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on: [orders, payments]
+    restart: unless-stopped
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      args: { SERVICE: Tests }
+    environment:
+      API: http://gateway:8080
+      REDIS: redis:6379
+    depends_on: [gateway]
+
+volumes:
+  orders-data:
+  payments-data:
+  broker:

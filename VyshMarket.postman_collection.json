@@ -1,0 +1,290 @@
+{
+  "info": {
+    "name": "ВышМаркет",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "user_id",
+      "value": "1"
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "tries",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Открыть счёт",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/accounts?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"user_id\", Date.now().toString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Баланс\", () => pm.expect(pm.response.json().balance).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Пополнить на 500 ₽",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/accounts/deposit?user_id={{user_id}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 500\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Баланс\", () => pm.expect(pm.response.json().balance).to.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Проверить баланс",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/accounts/balance?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Баланс\", () => pm.expect(pm.response.json().balance).to.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Заказ на 125.5 ₽",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/orders?user_id={{user_id}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 125.5,\n  \"description\": \"Худи ВышМаркет\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"order_id\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"tries\", \"0\");",
+              "pm.test(\"Новый заказ\", () => pm.expect(pm.response.json().status).to.eql(\"NEW\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Дождаться FINISHED",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/orders/{{order_id}}?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "setTimeout(() => {}, 300);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const order = pm.response.json();",
+              "const tries = Number(pm.collectionVariables.get(\"tries\"));",
+              "if (order.status === \"NEW\" && tries < 30) {",
+              "    pm.collectionVariables.set(\"tries\", String(tries+1));",
+              "    pm.execution.setNextRequest(pm.info.requestName);",
+              "} else {",
+              "    pm.test(\"Итог заказа\", () => pm.expect(order.status).to.eql(\"FINISHED\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Заказ на 1000 ₽",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/orders?user_id={{user_id}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 1000,\n  \"description\": \"Худи ВышМаркет\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"order_id\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"tries\", \"0\");",
+              "pm.test(\"Новый заказ\", () => pm.expect(pm.response.json().status).to.eql(\"NEW\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Дождаться CANCELLED",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/orders/{{order_id}}?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "setTimeout(() => {}, 300);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const order = pm.response.json();",
+              "const tries = Number(pm.collectionVariables.get(\"tries\"));",
+              "if (order.status === \"NEW\" && tries < 30) {",
+              "    pm.collectionVariables.set(\"tries\", String(tries+1));",
+              "    pm.execution.setNextRequest(pm.info.requestName);",
+              "} else {",
+              "    pm.test(\"Итог заказа\", () => pm.expect(order.status).to.eql(\"CANCELLED\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Список заказов",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/orders?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Два заказа\", () => pm.expect(pm.response.json()).to.have.lengthOf(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Остаток 374,50 ₽",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/accounts/balance?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Баланс\", () => pm.expect(pm.response.json().balance).to.eql(374.5));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Повторное создание счёта",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/accounts?user_id={{user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

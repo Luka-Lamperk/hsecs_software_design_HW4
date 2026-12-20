@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Gateway/Gateway.csproj" />
+  <Project Path="Orders/Orders.csproj" />
+  <Project Path="Payments/Payments.csproj" />
+  <Project Path="Shared/Shared.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>
